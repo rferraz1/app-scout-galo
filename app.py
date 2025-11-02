@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 from datetime import datetime
+import plotly.express as px # Importa o Plotly
 
 # --- Configuração da Página ---
 st.set_page_config(
@@ -10,46 +11,70 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+# --- Lista Padrão de Posições (PARA CONSISTÊNCIA) ---
+POSICOES_PADRAO = ["GK", "LAT", "ZAG", "VOL", "MEIAS", "EXT", "CA"]
+
 # --- Funções de Dados ---
 def get_dados_atletas_ficticios():
-    """Retorna um DataFrame com 11 atletas fictícios para teste."""
+    """Retorna DataFrame com atletas fictícios usando as posições de grupo."""
     dados = {
         'Nome': ['Lucas Almeida', 'Guilherme Santos', 'Matheus Costa', 'Renan Oliveira', 'Felipe Barros', 'Caio Martins', 'Bruno Rocha', 'Vinicius Moraes', 'Davi Pereira', 'Enzo Carvalho', 'Pedro Gomes'],
-        'Posição': ['Goleiro', 'Lateral Direito', 'Zagueiro', 'Zagueiro', 'Lateral Esquerdo', 'Volante', 'Meio-campo', 'Meio-campo', 'Ponta Direita', 'Ponta Esquerda', 'Centroavante'],
-        'Número': [1, 2, 3, 4, 6, 5, 8, 10, 7, 11, 9],
-        'Time': ['Atlético Mineiro', 'Atlético Mineiro', 'Atlético Mineiro', 'Atlético Mineiro', 'Atlético Mineiro', 'Atlético Mineiro', 'Atlético Mineiro', 'Atlético Mineiro', 'Atlético Mineiro', 'Atlético Mineiro', 'Atlético Mineiro'],
+        'Posição': [
+            'GK',     # Goleiro
+            'LAT',    # Lateral
+            'ZAG',    # Zagueiro
+            'ZAG',    # Zagueiro
+            'LAT',    # Lateral
+            'VOL',    # Volante
+            'MEIAS',  # Meia
+            'MEIAS',  # Meia
+            'EXT',    # Extremo/Ponta
+            'EXT',    # Extremo/Ponta
+            'CA'      # Centroavante
+        ],
+        'Número': [1, 2, 3, 4, 6, 5, 8, 10, 7, 11, 9], 'Time': ['Atlético Mineiro']*11,
         'Data de Nascimento': ['2005-03-10', '2004-11-22', '2005-01-15', '2005-02-28', '2004-09-05', '2006-05-20', '2005-07-11', '2004-04-30', '2006-01-25', '2005-12-01', '2004-08-19']
     }
     return pd.DataFrame(dados)
 
 def inicializar_session_state():
-    """Inicializa o estado da sessão para armazenar os dados."""
+    """Inicializa o estado da sessão com as métricas e pesos por POSIÇÃO."""
     if 'df_atletas' not in st.session_state:
-        try:
-            st.session_state.df_atletas = pd.read_csv('atletas.csv')
-        except FileNotFoundError:
-            st.session_state.df_atletas = get_dados_atletas_ficticios()
+        try: st.session_state.df_atletas = pd.read_csv('atletas.csv')
+        except FileNotFoundError: st.session_state.df_atletas = get_dados_atletas_ficticios()
+
+    metricas = [
+        "Gol", "Assistência", "Chutes", "Assist. Chute", "Roubada de Bola", "Desarme", 
+        "Interceptação", "Perda", "Minutagem", "Nota Subjetiva"
+    ]
+    colunas_jogos = ["Jogo", "Atleta", "Posição", "Nota_Final"] + metricas
 
     if 'df_jogos' not in st.session_state:
-        try:
+        try: 
             st.session_state.df_jogos = pd.read_csv('jogos_avaliacoes.csv')
-        except FileNotFoundError:
-            colunas = ['Jogo', 'Atleta', 'Passe_Certo', 'Passe_Errado', 'Drible_Certo', 'Drible_Errado', 
-                       'Final._Certo', 'Final._Errado', 'Marcação_Certa', 'Marcação_Errada', 
-                       'Posic._Certo', 'Posic._Errado', 'Nota_Final']
-            st.session_state.df_jogos = pd.DataFrame(columns=colunas)
+            cols_num = ["Nota_Final"] + metricas
+            for col in cols_num:
+                if col in st.session_state.df_jogos.columns:
+                    st.session_state.df_jogos[col] = pd.to_numeric(st.session_state.df_jogos[col])
+        except FileNotFoundError: st.session_state.df_jogos = pd.DataFrame(columns=colunas_jogos)
             
-    if 'scout_events' not in st.session_state: st.session_state.scout_events = {}
-
-    if 'pesos_kpis' not in st.session_state:
-        st.session_state.pesos_kpis = {
-            "Passe":      {"Certo": 0.10, "Errado": -0.15},
-            "Drible":     {"Certo": 0.20, "Errado": -0.10},
-            "Final.":     {"Certo": 0.50, "Errado": -0.20},
-            "Marcação":   {"Certo": 0.30, "Errado": -0.40},
-            "Posic.":     {"Certo": 0.20, "Errado": -0.20}
-        }
+    if 'scout_data' not in st.session_state: st.session_state.scout_data = {}
     if 'nota_base' not in st.session_state: st.session_state.nota_base = 5.0
+    
+    if 'pesos_kpis' not in st.session_state:
+        metricas_com_peso = metricas
+        st.session_state.pesos_kpis = {pos: {met: 0.0 for met in metricas_com_peso} for pos in POSICOES_PADRAO}
+        
+        # --- Definir pesos padrão (EXEMPLO) ---
+        st.session_state.pesos_kpis["CA"]["Gol"] = 2.0
+        st.session_state.pesos_kpis["CA"]["Chutes"] = 0.1
+        st.session_state.pesos_kpis["CA"]["Perda"] = -0.2
+        st.session_state.pesos_kpis["CA"]["Nota Subjetiva"] = 0.5
+        st.session_state.pesos_kpis["ZAG"]["Desarme"] = 0.5
+        st.session_state.pesos_kpis["ZAG"]["Interceptação"] = 0.4
+        st.session_state.pesos_kpis["ZAG"]["Perda"] = -0.5
+        st.session_state.pesos_kpis["ZAG"]["Nota Subjetiva"] = 0.7
+
 
 def salvar_dados():
     st.session_state.df_atletas.to_csv('atletas.csv', index=False)
@@ -65,43 +90,41 @@ st.sidebar.info("App para avaliação de desempenho de atletas.")
 # --- Página 1: Cadastro de Atletas ---
 def pagina_cadastro_atletas():
     st.title("Gerenciamento de Atletas 🏃‍♂️")
-    st.markdown("Adicione, visualize, edite e gerencie os atletas do seu time.")
     tab1, tab2, tab3 = st.tabs(["Visualizar Atletas", "Adicionar Atletas", "Editar Atleta"])
     with tab1:
         st.subheader("Lista de Atletas Cadastrados")
         if not st.session_state.df_atletas.empty:
             st.dataframe(st.session_state.df_atletas, use_container_width=True)
-        else:
-            st.warning("Nenhum atleta cadastrado ainda.")
     with tab2:
         st.subheader("Adicionar Novo Atleta")
         with st.form("form_add_atleta", clear_on_submit=True):
             col1, col2 = st.columns(2)
             with col1:
                 nome = st.text_input("Nome do Atleta")
-                posicao = st.text_input("Posição")
+                posicao = st.selectbox("Posição", options=POSICOES_PADRAO, index=None, placeholder="Escolha a posição")
             with col2:
                 numero = st.number_input("Número da Camisa", min_value=1, max_value=99, step=1, format="%d")
                 time = st.text_input("Time", value="Atlético Mineiro")
             data_nascimento = st.date_input("Data de Nascimento", value=datetime(2005, 1, 1))
             if st.form_submit_button("Adicionar Atleta"):
-                if nome:
+                if nome and posicao:
                     novo_atleta = pd.DataFrame([{'Nome': nome, 'Posição': posicao, 'Número': numero, 'Time': time, 'Data de Nascimento': str(data_nascimento.date())}])
                     st.session_state.df_atletas = pd.concat([st.session_state.df_atletas, novo_atleta], ignore_index=True)
                     salvar_dados()
                     st.success(f"Atleta {nome} adicionado com sucesso!")
                 else:
-                    st.error("O nome do atleta é obrigatório.")
+                    st.error("Nome e Posição são obrigatórios.")
     with tab3:
         st.subheader("Editar Informações de um Atleta")
         if not st.session_state.df_atletas.empty:
             lista_nomes = [""] + sorted(st.session_state.df_atletas['Nome'].tolist())
-            atleta_para_editar = st.selectbox("Selecione o atleta para editar", options=lista_nomes)
+            atleta_para_editar = st.selectbox("Selecione o atleta para editar", options=lista_nomes, index=0)
             if atleta_para_editar:
                 atleta_info = st.session_state.df_atletas[st.session_state.df_atletas['Nome'] == atleta_para_editar].iloc[0]
                 with st.form("form_edit_atleta"):
                     novo_nome = st.text_input("Novo Nome", value=atleta_info['Nome'])
-                    nova_posicao = st.text_input("Nova Posição", value=atleta_info['Posição'])
+                    pos_index = POSICOES_PADRAO.index(atleta_info['Posição']) if atleta_info['Posição'] in POSICOES_PADRAO else 0
+                    nova_posicao = st.selectbox("Nova Posição", options=POSICOES_PADRAO, index=pos_index)
                     novo_numero = st.number_input("Novo Número", value=int(atleta_info['Número']), min_value=1, max_value=99, step=1, format="%d")
                     novo_time = st.text_input("Novo Time", value=atleta_info['Time'])
                     if st.form_submit_button("Salvar Alterações"):
@@ -117,36 +140,18 @@ def pagina_cadastro_atletas():
 # --- Página 2: Scout por Jogo ---
 def pagina_scout_jogo():
     st.title("Scout de Eventos por Jogo 📝")
-    st.markdown("Clique nos botões para registrar os eventos de cada atleta em tempo real.")
-
-    # --- CSS  ---
-    st.markdown("""
-        <style>
-            /* Alvo principal: o container dos valores selecionados */
-            div[data-testid="stMultiSelect"] div[data-testid="stMultiSelectValues"] {
-                display: none !important;
-            }
-            /* Fallback: tenta esconder os 'tags' individuais caso o de cima falhe */
-            div[data-testid="stMultiSelect"] span[data-baseweb="tag"] {
-                display: none !important;
-            }
-            
-            /* Estilos dos botões (sem alteração) */
-            div.stButton > button[kind="secondary"] { background-color: #28a745; color: white; border: 1px solid #28a745; }
-            div.stButton > button[kind="secondary"]:hover { background-color: #218838; color: white; border: 1px solid #218838; }
-            div.stButton > button[kind="primary"] { background-color: #dc3545; color: white; border: 1px solid #dc3545; }
-            div.stButton > button[kind="primary"]:hover { background-color: #c82333; color: white; border: 1px solid #c82333; }
-        </style>
-    """, unsafe_allow_html=True)
+    st.markdown("Selecione os titulares e insira as métricas do jogo.")
+    st.markdown("""<style> .stMultiSelect [data-testid="stMultiSelectValues"] { display: none !important; } </style>""", unsafe_allow_html=True)
 
     if st.session_state.df_atletas.empty:
         st.error("Nenhum atleta cadastrado. Adicione atletas na página 'Cadastro de Atletas'.")
         return
 
-    kpis = st.session_state.pesos_kpis
-    NOTA_BASE = st.session_state.nota_base
-
+    metricas_evento = ["Gol", "Assistência", "Chutes", "Assist. Chute", "Roubada de Bola", "Desarme", "Interceptação", "Perda"]
+    metricas_valor = ["Minutagem", "Nota Subjetiva"]
+    
     nome_jogo = st.text_input("Identificação do Jogo", placeholder="Ex: Atlético-MG vs. Adversário - Rodada X")
+
     lista_nomes_atletas = sorted(st.session_state.df_atletas['Nome'].tolist())
     atletas_selecionados = st.multiselect(
         "Selecione os 11 titulares:",
@@ -154,50 +159,69 @@ def pagina_scout_jogo():
     )
     st.markdown("---")
 
-    eventos_atuais = st.session_state.get('scout_events', {})
-    novos_eventos = {}
+    data_atual = st.session_state.get('scout_data', {})
+    novos_dados = {}
     for atleta in atletas_selecionados:
-        if atleta in eventos_atuais: novos_eventos[atleta] = eventos_atuais[atleta]
-        else: novos_eventos[atleta] = {f"{kpi.replace('.', '')}_{tipo}": 0 for kpi in kpis for tipo in ["Certo", "Errado"]}
-    st.session_state.scout_events = novos_eventos
+        if atleta in data_atual:
+            novos_dados[atleta] = data_atual[atleta]
+        else:
+            novos_dados[atleta] = {met: 0 for met in metricas_evento}
+            novos_dados[atleta]["Minutagem"] = 90
+            novos_dados[atleta]["Nota Subjetiva"] = 5.0
+    st.session_state.scout_data = novos_dados
 
     if not atletas_selecionados:
         st.info("Selecione os atletas para iniciar o scout.")
         return
 
-    cols_header = st.columns([2.5] + [1, 1] * len(kpis)); cols_header[0].write("**Atleta**")
-    for i, kpi in enumerate(kpis.keys()):
-        cols_header[2*i + 1].write(f"**{kpi} ✓**"); cols_header[2*i + 2].write(f"**{kpi} X**")
-    st.divider()
+    df_scout_data = pd.DataFrame.from_dict(st.session_state.scout_data, orient='index')
+    df_scout_data = df_scout_data.reset_index().rename(columns={'index': 'Atleta'})
+    
+    column_config = {
+        "Atleta": st.column_config.TextColumn(disabled=True, width="medium"),
+        "Minutagem": st.column_config.NumberColumn(min_value=0, max_value=120, step=1),
+        "Nota Subjetiva": st.column_config.NumberColumn(min_value=0.0, max_value=10.0, step=0.5, format="%.1f"),
+    }
+    for met in metricas_evento:
+        column_config[met] = st.column_config.NumberColumn(min_value=0, step=1, width="small")
 
-    for atleta in st.session_state.scout_events.keys():
-        cols_atleta = st.columns([2.5] + [1, 1] * len(kpis))
-        cols_atleta[0].write(f"**{atleta}**")
-        col_idx = 1
-        for kpi in kpis.keys():
-            evento_certo = f"{kpi.replace('.', '')}_Certo"
-            contagem_certa = st.session_state.scout_events[atleta][evento_certo]
-            if cols_atleta[col_idx].button(f"{contagem_certa}", key=f"btn_{atleta}_{evento_certo}", use_container_width=True, type="secondary"):
-                st.session_state.scout_events[atleta][evento_certo] += 1
-                st.rerun()
-            
-            evento_errado = f"{kpi.replace('.', '')}_Errado"
-            contagem_errada = st.session_state.scout_events[atleta][evento_errado]
-            if cols_atleta[col_idx + 1].button(f"{contagem_errada}", key=f"btn_{atleta}_{evento_errado}", use_container_width=True, type="primary"):
-                st.session_state.scout_events[atleta][evento_errado] += 1
-                st.rerun()
-            col_idx += 2
-
+    st.subheader("Insira as Métricas dos Atletas")
+    df_editado = st.data_editor(
+        df_scout_data, column_config=column_config, hide_index=True, use_container_width=True
+    )
+    
     st.markdown("---")
+    
     if st.button("Finalizar e Salvar Avaliações", type="primary", use_container_width=True):
         if not nome_jogo:
             st.warning("Preencha a identificação do jogo antes de salvar.")
         else:
             registros_finais = []
-            for atleta, eventos in st.session_state.scout_events.items():
-                nota_bruta = sum(eventos[f"{kpi.replace('.', '')}_{tipo}"] * pesos[tipo] for kpi, pesos in kpis.items() for tipo in ["Certo", "Errado"])
-                nota_final = max(0.0, min(10.0, NOTA_BASE + nota_bruta))
-                registro = {'Jogo': nome_jogo, 'Atleta': atleta, **eventos, 'Nota_Final': round(nota_final, 2)}
+            dados_para_salvar = df_editado.set_index('Atleta').to_dict(orient='index')
+            
+            for atleta, metricas in dados_para_salvar.items():
+                posicao_atleta_array = st.session_state.df_atletas.loc[st.session_state.df_atletas['Nome'] == atleta, 'Posição'].values
+                if len(posicao_atleta_array) == 0:
+                    st.error(f"Atleta '{atleta}' não encontrado no cadastro! Pulei o salvamento dele.")
+                    continue
+                posicao_atleta = posicao_atleta_array[0]
+                
+                if posicao_atleta not in POSICOES_PADRAO:
+                    st.error(f"Posição '{posicao_atleta}' do atleta '{atleta}' não é válida. Usando 'MEIAS' como padrão.")
+                    posicao_atleta = "MEIAS"
+                    
+                pesos = st.session_state.pesos_kpis.get(posicao_atleta)
+                
+                nota_bruta = 0.0
+                for metrica, valor in metricas.items():
+                    nota_bruta += valor * pesos.get(metrica, 0.0)
+                
+                nota_final = max(0.0, min(10.0, st.session_state.nota_base + nota_bruta))
+                
+                registro = {
+                    "Jogo": nome_jogo, "Atleta": atleta, "Posição": posicao_atleta,
+                    **metricas, "Nota_Final": round(nota_final, 2)
+                }
                 registros_finais.append(registro)
 
             df_novas = pd.DataFrame(registros_finais)
@@ -206,19 +230,109 @@ def pagina_scout_jogo():
             
             st.success(f"Avaliações do jogo '{nome_jogo}' salvas com sucesso!")
             st.dataframe(df_novas)
-            st.session_state.scout_events = {}
+            st.session_state.scout_data = {}
             st.rerun()
 
+    st.markdown("---")
     with st.expander("⚙️ Ajustar Pesos e Coeficientes do Modelo de Nota"):
-        st.session_state.nota_base = st.number_input("Nota Base", min_value=0.0, max_value=10.0, value=st.session_state.nota_base, step=0.5)
+        st.subheader("Ajuste Fino dos Pesos por Posição")
+        st.session_state.nota_base = st.number_input(
+            "Nota Base (valor inicial de todo atleta)",
+            min_value=0.0, max_value=10.0, 
+            value=st.session_state.nota_base, step=0.5, key="nota_base_input"
+        )
         st.divider()
-        for kpi, pesos in st.session_state.pesos_kpis.items():
-            st.markdown(f"**{kpi}**"); col1, col2 = st.columns(2)
-            with col1:
-                pesos["Certo"] = st.number_input("Peso ✓", value=pesos["Certo"], step=0.05, format="%.2f", key=f"peso_{kpi}_certo")
-            with col2:
-                pesos["Errado"] = st.number_input("Peso X", value=pesos["Errado"], step=0.05, format="%.2f", key=f"peso_{kpi}_errado")
-            st.divider()
+        
+        posicoes_tabs = st.tabs(POSICOES_PADRAO)
+        
+        for i, pos_tab in enumerate(posicoes_tabs):
+            pos_grupo = POSICOES_PADRAO[i]
+            with pos_tab:
+                st.markdown(f"**Editando pesos para: {pos_grupo}**")
+                metricas_com_peso = list(st.session_state.pesos_kpis[pos_grupo].keys())
+                for metrica in metricas_com_peso:
+                    st.session_state.pesos_kpis[pos_grupo][metrica] = st.number_input(
+                        f"Peso: {metrica}",
+                        value=st.session_state.pesos_kpis[pos_grupo][metrica],
+                        step=0.1, format="%.2f", key=f"peso_{pos_grupo}_{metrica}"
+                    )
+                st.divider()
+
+# --- PÁGINA 3: VISUALIZAÇÃO GRÁFICA (COM GRÁFICO DE COLUNAS) ---
+def pagina_visualizacao_grafica():
+    st.title("Visualização Gráfica 📊")
+    st.markdown("Analise a evolução dos atletas e do time ao longo das rodadas.")
+
+    if st.session_state.df_jogos.empty:
+        st.warning("Nenhum dado de jogo foi salvo ainda. Faça um scout primeiro na página 'Scout por Jogo'.")
+        return
+
+    if 'Posição' not in st.session_state.df_jogos.columns:
+        st.error("Erro: Os dados de jogos salvos (jogos_avaliacoes.csv) estão desatualizados e não contêm a coluna 'Posição'.")
+        st.info("Por favor, delete o arquivo 'jogos_avaliacoes.csv' da pasta do projeto e reinicie o app. Em seguida, salve um novo scout.")
+        return
+
+    st.subheader("Filtros de Análise")
+    metricas_disponiveis = ["Nota_Final"] + [
+        "Gol", "Assistência", "Chutes", "Assist. Chute", "Roubada de Bola", "Desarme", 
+        "Interceptação", "Perda", "Minutagem", "Nota Subjetiva"
+    ]
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        tipo_analise = st.selectbox("Analisar por:", ["Atleta Individual", "Grupo de Posição", "Time Inteiro"])
+    with col2:
+        metrica_selecionada = st.selectbox("Métrica para analisar:", metricas_disponiveis)
+
+    selecao = []
+    if tipo_analise == "Atleta Individual":
+        nomes_unicos = sorted(st.session_state.df_jogos['Atleta'].unique())
+        selecao = st.multiselect("Selecione os Atletas:", options=nomes_unicos, default=nomes_unicos[:1] if nomes_unicos else [])
+    
+    elif tipo_analise == "Grupo de Posição":
+        selecao = st.multiselect("Selecione os Grupos:", options=POSICOES_PADRAO, default=["CA", "EXT"])
+
+    st.markdown("---")
+    
+    df_plot = pd.DataFrame()
+    titulo_grafico = ""
+    fig = None
+
+    try:
+        if tipo_analise == "Atleta Individual":
+            if not selecao: st.info("Selecione pelo menos um atleta para visualizar."); return
+            df_plot = st.session_state.df_jogos[st.session_state.df_jogos['Atleta'].isin(selecao)]
+            titulo_grafico = f"Desempenho: {metrica_selecionada} (Individual)"
+            # MUDANÇA: px.line para px.bar
+            fig = px.bar(df_plot, x='Jogo', y=metrica_selecionada, color='Atleta', title=titulo_grafico, barmode='group')
+
+        elif tipo_analise == "Grupo de Posição":
+            if not selecao: st.info("Selecione pelo menos um grupo de posição para visualizar."); return
+            df_filtrado_pos = st.session_state.df_jogos[st.session_state.df_jogos['Posição'].isin(selecao)]
+            df_plot = df_filtrado_pos.groupby(['Jogo', 'Posição'])[metrica_selecionada].mean(numeric_only=True).reset_index()
+            titulo_grafico = f"Desempenho Médio: {metrica_selecionada} (por Posição)"
+            # MUDANÇA: px.line para px.bar
+            fig = px.bar(df_plot, x='Jogo', y=metrica_selecionada, color='Posição', title=titulo_grafico, barmode='group')
+
+        elif tipo_analise == "Time Inteiro":
+            df_plot = st.session_state.df_jogos.groupby('Jogo')[metrica_selecionada].mean(numeric_only=True).reset_index()
+            titulo_grafico = f"Desempenho Médio do Time: {metrica_selecionada}"
+            # MUDANÇA: px.line para px.bar
+            fig = px.bar(df_plot, x='Jogo', y=metrica_selecionada, title=titulo_grafico)
+        
+        if fig and not df_plot.empty:
+            fig.update_layout(xaxis_title="Rodada / Jogo", yaxis_title=metrica_selecionada.replace("_", " "), legend_title="Seleção")
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            if not selecao and tipo_analise != "Time Inteiro":
+                pass
+            else:
+                st.info("Nenhum dado encontrado para os filtros selecionados.")
+            
+    except Exception as e:
+        st.error(f"Ocorreu um erro ao gerar o gráfico: {e}")
+        st.info("Isso pode acontecer se os dados salvos estiverem em um formato antigo. Tente salvar um novo scout após deletar o 'jogos_avaliacoes.csv'.")
+
 
 # --- Lógica de Navegação ---
 if pagina_selecionada == "Cadastro de Atletas":
@@ -226,5 +340,4 @@ if pagina_selecionada == "Cadastro de Atletas":
 elif pagina_selecionada == "Scout por Jogo":
     pagina_scout_jogo()
 elif pagina_selecionada == "Visualização Gráfica":
-    st.title("Visualização Gráfica 📊")
-    st.info("Funcionalidade em desenvolvimento.")
+    pagina_visualizacao_grafica()

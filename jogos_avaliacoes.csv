@@ -1,3 +1,21 @@
-Jogo,Atleta,Passe_Certo,Passe_Errado,Drible_Certo,Drible_Errado,Final._Certo,Final._Errado,Marcação_Certa,Marcação_Errada,Posic._Certo,Posic._Errado,Nota_Final,Final_Certo,Final_Errado,Marcação_Certo,Marcação_Errado,Posic_Certo,Posic_Errado
-CAMxVasco,Bruno Rocha,4,2,1,4,,,,,,,6.3,2.0,1.0,4.0,1.0,1.0,2.0
-CAMxVasco,Bruno Rocha,0,0,0,0,,,,,,,5.0,0.0,0.0,0.0,0.0,0.0,0.0
+Jogo,Atleta,Posição,Nota_Final,Gol,Assistência,Chutes,Assist. Chute,Roubada de Bola,Desarme,Interceptação,Perda,Minutagem,Nota Subjetiva
+Vasco x CAM,Bruno Rocha,MEIAS,5.0,0,0,0,0,0,0,0,0,90,5.0
+Vasco x CAM,Caio Martins,VOL,5.0,0,10,0,0,0,0,0,0,90,5.0
+Vasco x CAM,Davi Pereira,EXT,5.0,0,15,0,0,0,0,0,0,90,5.0
+Vasco x CAM,Enzo Carvalho,EXT,5.0,0,20,0,0,0,0,0,0,90,5.0
+Vasco x CAM,Felipe Barros,LAT,5.0,0,50,0,0,0,0,0,0,90,5.0
+Vasco x CAM,Guilherme Santos,LAT,5.0,0,0,0,0,0,0,0,0,90,5.0
+Vasco x CAM,Lucas Almeida,GK,5.0,0,0,0,0,0,0,0,0,90,5.0
+Vasco x CAM,Matheus Costa,ZAG,8.5,0,0,0,0,0,0,0,0,90,5.0
+Vasco x CAM,Pedro Gomes,CA,7.5,0,0,0,0,0,0,0,0,90,5.0
+Vasco x CAM,Renan Oliveira,ZAG,8.5,0,0,0,0,0,0,0,0,90,5.0
+Vasco x Cam,Bruno Rocha,MEIAS,5.0,0,0,0,0,0,0,0,0,90,5.0
+Vasco x Cam,Caio Martins,VOL,5.0,0,0,0,0,0,0,0,0,90,5.0
+Vasco x Cam,Davi Pereira,EXT,5.0,0,10,0,0,0,10,0,0,75,5.0
+Vasco x Cam,Enzo Carvalho,EXT,5.0,0,0,0,0,0,0,0,0,90,5.0
+Vasco x Cam,Felipe Barros,LAT,5.0,0,0,0,0,0,0,0,0,90,5.0
+Vasco x Cam,Guilherme Santos,LAT,5.0,0,0,0,0,0,0,0,0,90,5.0
+Vasco x Cam,Lucas Almeida,GK,5.0,0,0,0,0,0,0,0,0,90,5.0
+Vasco x Cam,Matheus Costa,ZAG,8.5,0,0,0,0,0,0,0,0,90,5.0
+Vasco x Cam,Pedro Gomes,CA,7.5,0,0,0,0,0,0,0,0,90,5.0
+Vasco x Cam,Renan Oliveira,ZAG,8.5,0,0,0,0,0,0,0,0,90,5.0
